@@ -18,9 +18,8 @@ package com.google.android.apps.muzei.settings
 
 import android.content.ActivityNotFoundException
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.core.FloatTweenSpec
@@ -72,7 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
-import com.google.android.apps.muzei.render.MuzeiRendererFragment
+import androidx.core.view.WindowCompat
+import com.google.android.apps.muzei.render.DemoBackground
 import com.google.android.apps.muzei.util.AnimatedMuzeiLogo
 import com.google.android.apps.muzei.util.isReducedMotionEnabled
 import kotlinx.coroutines.delay
@@ -81,11 +81,11 @@ import net.nurik.roman.muzei.R
 import kotlin.time.Duration.Companion.milliseconds
 import net.nurik.roman.muzei.androidclientcommon.R as CommonR
 
-class AboutActivity : AppCompatActivity() {
+class AboutActivity : ComponentActivity() {
 
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        WindowCompat.enableEdgeToEdge(window)
         setContent {
             Box {
                 var visible by rememberSaveable {
@@ -96,8 +96,7 @@ class AboutActivity : AppCompatActivity() {
                     animationSpec = FloatTweenSpec(duration = 1000),
                     label = "alpha",
                 )
-                MuzeiRendererFragment(
-                    demoMode = true,
+                DemoBackground(
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         alpha = animatedAlpha
                     }

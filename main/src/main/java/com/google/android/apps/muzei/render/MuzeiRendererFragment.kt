@@ -27,10 +27,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.fragment.app.Fragment
-import androidx.fragment.compose.AndroidFragment
 import androidx.savedstate.savedState
 import coil3.load
 import coil3.request.lifecycle
@@ -47,19 +44,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val ARG_DEMO_MODE = "demo_mode"
-
-@Composable
-fun MuzeiRendererFragment(
-    demoMode: Boolean,
-    modifier: Modifier = Modifier
-) {
-    AndroidFragment<MuzeiRendererFragment>(
-        modifier = modifier,
-        arguments = savedState {
-            putBoolean(ARG_DEMO_MODE, demoMode)
-        }
-    )
-}
 
 class MuzeiRendererFragment : Fragment(), RenderController.Callbacks, MuzeiBlurRenderer.Callbacks {
 
