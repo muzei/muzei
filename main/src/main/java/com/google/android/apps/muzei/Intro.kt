@@ -50,7 +50,7 @@ import androidx.compose.ui.tooling.preview.Devices.TABLET
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.apps.muzei.render.MuzeiRendererFragment
+import com.google.android.apps.muzei.render.DemoBackground
 import com.google.android.apps.muzei.theme.AppTheme
 import com.google.android.apps.muzei.util.AnimatedMuzeiLogo
 import com.google.android.apps.muzei.util.isReducedMotionEnabled
@@ -62,8 +62,7 @@ import kotlin.time.Duration.Companion.milliseconds
 fun Intro(
     modifier: Modifier = Modifier,
     background: @Composable () -> Unit = {
-        MuzeiRendererFragment(
-            demoMode = true,
+        DemoBackground(
             modifier = Modifier.fillMaxSize()
         )
     },
