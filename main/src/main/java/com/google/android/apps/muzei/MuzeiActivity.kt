@@ -189,8 +189,7 @@ class MuzeiActivity : AppCompatActivity() {
             if (localRenderFragment == null) {
                 fm.commit {
                     setReorderingAllowed(true)
-                    add(R.id.local_render_container,
-                            MuzeiRendererFragment.createInstance(false))
+                    add(R.id.local_render_container, MuzeiRendererFragment())
                 }
             }
         } else {

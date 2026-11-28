@@ -16,101 +16,27 @@
 
 package com.google.android.apps.muzei.render
 
-import android.app.ActivityManager
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import androidx.fragment.app.Fragment
-import androidx.savedstate.savedState
-import coil3.load
-import coil3.request.lifecycle
-import coil3.request.transformations
-import coil3.size.Size
-import coil3.transform.Transformation
 import com.google.android.apps.muzei.settings.EffectsLockScreenOpen
-import com.google.android.apps.muzei.util.ImageBlurrer
-import com.google.android.apps.muzei.util.blur
 import com.google.android.apps.muzei.util.collectIn
-import com.google.android.apps.muzei.util.isReducedMotionEnabled
-import com.google.android.apps.muzei.util.roundMult4
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-private const val ARG_DEMO_MODE = "demo_mode"
 
 class MuzeiRendererFragment : Fragment(), RenderController.Callbacks, MuzeiBlurRenderer.Callbacks {
 
-    companion object {
-        private const val TRANSFORMATION_ID = "simpleDemoModeTransformation"
-
-        fun createInstance(demoMode: Boolean): MuzeiRendererFragment {
-            return MuzeiRendererFragment().apply {
-                arguments = savedState {
-                    putBoolean(ARG_DEMO_MODE, demoMode)
-                }
-            }
-        }
-    }
-
     private var muzeiView: MuzeiView? = null
-    private lateinit var simpleDemoModeImageView: ImageView
-    private var demoMode: Boolean = false
-
-    private val simpleDemoModeTransformation = object : Transformation() {
-        override suspend fun transform(
-            input: Bitmap,
-            size: Size
-        ) = withContext(Dispatchers.IO) {
-            input.blur(requireContext())?.apply {
-                // Dim
-                val c = Canvas(this)
-                c.drawColor(Color.argb(255 - MuzeiBlurRenderer.DEFAULT_MAX_DIM,
-                    0, 0, 0))
-            }
-        } ?: input
-
-        override val cacheKey: String
-            get() = TRANSFORMATION_ID
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        demoMode = arguments?.getBoolean(ARG_DEMO_MODE, false) ?: true
-    }
 
     override fun onCreateView(
             inflater: LayoutInflater,
             container: ViewGroup?,
             savedInstanceState: Bundle?
     ): View? {
-        val activityManager = requireContext().getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-
-        if (demoMode && (activityManager.isLowRamDevice || requireContext().isReducedMotionEnabled)) {
-            val dm = resources.displayMetrics
-            val targetHeight = (ImageBlurrer.MAX_SUPPORTED_BLUR_PIXELS * 10000 / MuzeiBlurRenderer.DEFAULT_BLUR)
-                    .roundMult4()
-            val targetWidth = (dm.widthPixels * 1f / dm.heightPixels * targetHeight).toInt().roundMult4()
-
-            simpleDemoModeImageView = ImageView(context).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-            }
-            simpleDemoModeImageView.load("file:///android_asset/starrynight.jpg") {
-                lifecycle(viewLifecycleOwner)
-                size(targetWidth, targetHeight)
-                transformations(simpleDemoModeTransformation)
-            }
-            return simpleDemoModeImageView
-        } else {
-            muzeiView = MuzeiView(requireContext())
-            return muzeiView
-        }
+        muzeiView = MuzeiView(requireContext())
+        return muzeiView
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -144,8 +70,12 @@ class MuzeiRendererFragment : Fragment(), RenderController.Callbacks, MuzeiBlurR
     }
 
     private inner class MuzeiView(context: Context) : GLTextureView(context) {
-        private val renderer = MuzeiBlurRenderer(getContext(), this@MuzeiRendererFragment, demoMode)
-        val renderController: RenderController
+        private val renderer = MuzeiBlurRenderer(getContext(), this@MuzeiRendererFragment)
+        val renderController: RenderController = RealRenderController(
+            getContext(),
+            renderer,
+            this@MuzeiRendererFragment
+        )
 
         init {
             setEGLContextClientVersion(2)
@@ -153,18 +83,9 @@ class MuzeiRendererFragment : Fragment(), RenderController.Callbacks, MuzeiBlurR
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
             preserveEGLContextOnPause = true
-            renderController = if (demoMode) {
-                DemoRenderController(getContext(), renderer,
-                        this@MuzeiRendererFragment)
-            } else {
-                RealRenderController(getContext(), renderer,
-                        this@MuzeiRendererFragment)
-            }
             lifecycle.addObserver(renderController)
-            if (!demoMode) {
-                EffectsLockScreenOpen.collectIn(this@MuzeiRendererFragment) { isEffectsLockScreenOpen ->
-                    renderController.onLockScreen = isEffectsLockScreenOpen
-                }
+            EffectsLockScreenOpen.collectIn(this@MuzeiRendererFragment) { isEffectsLockScreenOpen ->
+                renderController.onLockScreen = isEffectsLockScreenOpen
             }
             renderController.visible = true
         }

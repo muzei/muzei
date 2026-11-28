@@ -59,7 +59,6 @@ val ArtworkSizeStateFlow = MutableStateFlow<ArtworkSize?>(null)
 class MuzeiBlurRenderer(
         private val context: Context,
         private val callbacks: Callbacks,
-        private val demoMode: Boolean = false,
         private val preview: Boolean = false
 ) : GLSurfaceView.Renderer {
 
@@ -72,9 +71,6 @@ class MuzeiBlurRenderer(
         const val DEFAULT_BLUR = 250 // max 500
         const val DEFAULT_GREY = 0 // max 500
         const val DEFAULT_MAX_DIM = 128 // technical max 255
-        private const val DEMO_BLUR = 250
-        private const val DEMO_DIM = 64
-        private const val DEMO_GREY = 0
         private const val DIM_RANGE = 0.5f // percent of max dim
     }
 
@@ -112,7 +108,7 @@ class MuzeiBlurRenderer(
     private var greyPreferenceName = Prefs.PREF_GREY_AMOUNT
     private var blurRelatedToArtDetailMode = false
     private val blurInterpolator = AccelerateDecelerateInterpolator()
-    private val blurAnimator = TickingFloatAnimator(BLUR_ANIMATION_DURATION * if (demoMode) 5 else 1)
+    private val blurAnimator = TickingFloatAnimator(BLUR_ANIMATION_DURATION)
     private val crossfadeAnimator = TickingFloatAnimator(CROSSFADE_ANIMATION_DURATION)
 
     init {
@@ -134,11 +130,8 @@ class MuzeiBlurRenderer(
     ) {
         blurPreferenceName = newBlurPreferenceName
         // Compute blur sizes
-        val blurAmount = if (demoMode)
-            DEMO_BLUR
-        else
-            Prefs.getSharedPreferences(context)
-                    .getInt(blurPreferenceName, DEFAULT_BLUR)
+        val blurAmount = Prefs.getSharedPreferences(context)
+                .getInt(blurPreferenceName, DEFAULT_BLUR)
         val maxBlurRadiusOverScreenHeight = blurAmount * 0.0001f
         val dm = context.resources.displayMetrics
         val maxBlurPx = (dm.heightPixels * maxBlurRadiusOverScreenHeight).toInt()
@@ -161,11 +154,8 @@ class MuzeiBlurRenderer(
             newGreyPreferenceName: String = greyPreferenceName
     ) {
         greyPreferenceName = newGreyPreferenceName
-        maxGrey = if (demoMode)
-            DEMO_GREY
-        else
-            Prefs.getSharedPreferences(context)
-                    .getInt(greyPreferenceName, DEFAULT_GREY)
+        maxGrey = Prefs.getSharedPreferences(context)
+                .getInt(greyPreferenceName, DEFAULT_GREY)
     }
 
     override fun onSurfaceCreated(unused: GL10, config: EGLConfig) {
@@ -198,7 +188,7 @@ class MuzeiBlurRenderer(
     override fun onSurfaceChanged(unused: GL10, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
         hintViewportSize(width, height)
-        if (!demoMode && !preview) {
+        if (!preview) {
             // Reset art detail viewports
             ArtDetailViewport.setViewport(0, 0f, 0f, 0f, 0f)
             ArtDetailViewport.setViewport(1, 0f, 0f, 0f, 0f)
@@ -285,7 +275,7 @@ class MuzeiBlurRenderer(
             crossfadeAnimator.finish()
         }
 
-        if (!demoMode && !preview) {
+        if (!preview) {
             SwitchingPhotosStateFlow.value = SwitchingPhotosInProgress(nextGLPictureSet.id)
             ArtworkSizeStateFlow.value = ArtworkSize(width, height)
             ArtDetailViewport.setDefaultViewport(nextGLPictureSet.id,
@@ -302,9 +292,7 @@ class MuzeiBlurRenderer(
             nextGLPictureSet = GLPictureSet(oldGLPictureSet.id)
             callbacks.requestRender()
             oldGLPictureSet.destroyPictures()
-            if (!demoMode) {
-                SwitchingPhotosStateFlow.value = SwitchingPhotosDone(currentGLPictureSet.id)
-            }
+            SwitchingPhotosStateFlow.value = SwitchingPhotosDone(currentGLPictureSet.id)
             System.gc()
             val loader = queuedNextImageLoader
             if (loader != null) {
@@ -339,10 +327,7 @@ class MuzeiBlurRenderer(
                 // Calculate image darkness to determine dim amount
                 var tempBitmap = imageLoader.decode(64)
                 val darkness = tempBitmap.darkness()
-                dimAmount = if (demoMode)
-                    DEMO_DIM
-                else
-                    (maxDim * (1 - DIM_RANGE + DIM_RANGE * sqrt(darkness.toDouble()))).toInt()
+                dimAmount = (maxDim * (1 - DIM_RANGE + DIM_RANGE * sqrt(darkness.toDouble()))).toInt()
                 tempBitmap?.recycle()
 
                 // Create the GLPicture objects
@@ -458,7 +443,7 @@ class MuzeiBlurRenderer(
             if (blurRelatedToArtDetailMode && focusAmount > 0) {
                 val artDetailViewport = ArtDetailViewport.getViewport(id)
                 if (artDetailViewport.width() == 0f || artDetailViewport.height() == 0f) {
-                    if (!demoMode && !preview) {
+                    if (!preview) {
                         // reset art detail viewport
                         ArtDetailViewport.setViewport(id,
                                 uninterpolate(-1f, 1f, currentViewport.left),
@@ -565,7 +550,7 @@ class MuzeiBlurRenderer(
     }
 
     fun setIsBlurred(isBlurred: Boolean, artDetailMode: Boolean) {
-        if (artDetailMode && !isBlurred && !demoMode && !preview) {
+        if (artDetailMode && !isBlurred && !preview) {
             // Reset art detail viewport
             ArtDetailViewport.setViewport(0, 0f, 0f, 0f, 0f)
             ArtDetailViewport.setViewport(1, 0f, 0f, 0f, 0f)

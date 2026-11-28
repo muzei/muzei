@@ -193,8 +193,7 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super<GLEngine>.onCreate(surfaceHolder)
 
-            renderer = MuzeiBlurRenderer(this@MuzeiWallpaperService, this,
-                    false, isPreview)
+            renderer = MuzeiBlurRenderer(this@MuzeiWallpaperService, this, isPreview)
             renderController = RealRenderController(this@MuzeiWallpaperService,
                     renderer, this)
             engineLifecycle.addObserver(renderController)
