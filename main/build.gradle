@@ -122,7 +122,6 @@ dependencies {
     implementation platform(libs.compose.bom)
     implementation libs.compose.animation.graphics
     implementation libs.compose.icons
-    implementation libs.compose.livedata
     implementation libs.compose.material3
     implementation libs.compose.ui.tooling.preview
     debugImplementation libs.compose.ui.tooling.runtime
@@ -132,7 +131,6 @@ dependencies {
     implementation libs.lifecycle.viewmodel
     implementation libs.material
     implementation libs.browser
-    implementation libs.exifInterface
     implementation libs.lifecycle.livedata
     implementation libs.lifecycle.common
     implementation libs.preference
@@ -145,7 +143,6 @@ dependencies {
     implementation project(':source-featured-art')
     implementation project(':source-gallery')
     implementation project(':source-single')
-    implementation project(':gl-wallpaper')
 }
 
 apply plugin: 'com.google.gms.google-services'

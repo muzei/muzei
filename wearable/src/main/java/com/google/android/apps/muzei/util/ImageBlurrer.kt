@@ -22,10 +22,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.renderscript.Allocation
 import android.renderscript.Element
-import android.renderscript.Matrix3f
 import android.renderscript.RenderScript
 import android.renderscript.ScriptIntrinsicBlur
-import android.renderscript.ScriptIntrinsicColorMatrix
 
 fun Bitmap?.blur(context: Context, radius: Float = ImageBlurrer.MAX_SUPPORTED_BLUR_PIXELS.toFloat())
         : Bitmap? {
@@ -44,34 +42,25 @@ class ImageBlurrer(context: Context, private val sourceBitmap: Bitmap?) {
     private val renderScript: RenderScript = RenderScript.create(context)
     private val scriptIntrinsicBlur: ScriptIntrinsicBlur =
         ScriptIntrinsicBlur.create(renderScript, Element.U8_4(renderScript))
-    private val scriptIntrinsicGrey: ScriptIntrinsicColorMatrix =
-        ScriptIntrinsicColorMatrix.create(renderScript)
     private val allocationSrc: Allocation? =
         if (sourceBitmap != null) Allocation.createFromBitmap(renderScript, sourceBitmap) else null
 
     @JvmOverloads
-    fun blurBitmap(radius: Float = MAX_SUPPORTED_BLUR_PIXELS.toFloat(), desaturateAmount: Float = 0f): Bitmap? {
+    fun blurBitmap(radius: Float = MAX_SUPPORTED_BLUR_PIXELS.toFloat()): Bitmap? {
         val config = sourceBitmap?.config
         if (sourceBitmap == null || config == null || allocationSrc == null) {
             return null
         }
 
         val dest = sourceBitmap.copy(config, true)
-        if (radius == 0f && desaturateAmount == 0f) {
+        if (radius == 0f) {
             return dest
         }
 
         val allocationDest = Allocation.createFromBitmap(renderScript, dest)
 
-        if (radius > 0f && desaturateAmount > 0f) {
+        if (radius > 0f) {
             doBlur(radius, allocationSrc, allocationDest)
-            doDesaturate(desaturateAmount.constrain(0f, 1f), allocationDest, allocationSrc)
-            allocationSrc.copyTo(dest)
-        } else if (radius > 0f) {
-            doBlur(radius, allocationSrc, allocationDest)
-            allocationDest.copyTo(dest)
-        } else {
-            doDesaturate(desaturateAmount.constrain(0f, 1f), allocationSrc, allocationDest)
             allocationDest.copyTo(dest)
         }
         allocationDest.destroy()
@@ -84,26 +73,8 @@ class ImageBlurrer(context: Context, private val sourceBitmap: Bitmap?) {
         scriptIntrinsicBlur.forEach(output)
     }
 
-    private fun doDesaturate(normalizedAmount: Float, input: Allocation, output: Allocation) {
-        val m = Matrix3f(floatArrayOf(
-                interpolate(1f, 0.299f, normalizedAmount),
-                interpolate(0f, 0.299f, normalizedAmount),
-                interpolate(0f, 0.299f, normalizedAmount),
-
-                interpolate(0f, 0.587f, normalizedAmount),
-                interpolate(1f, 0.587f, normalizedAmount),
-                interpolate(0f, 0.587f, normalizedAmount),
-
-                interpolate(0f, 0.114f, normalizedAmount),
-                interpolate(0f, 0.114f, normalizedAmount),
-                interpolate(1f, 0.114f, normalizedAmount)))
-        scriptIntrinsicGrey.setColorMatrix(m)
-        scriptIntrinsicGrey.forEach(input, output)
-    }
-
     fun destroy() {
         scriptIntrinsicBlur.destroy()
-        scriptIntrinsicGrey.destroy()
         allocationSrc?.destroy()
         renderScript.destroy()
     }

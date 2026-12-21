@@ -16,7 +16,10 @@
 
 package com.google.android.apps.muzei.render
 
+import androidx.compose.animation.core.SnapSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,11 +52,20 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.google.android.apps.muzei.room.Artwork
 import com.google.android.apps.muzei.util.LoadAwareAnimatedContent
+import com.google.android.apps.muzei.util.interpolate
+import me.saket.telephoto.ExperimentalTelephotoApi
 import me.saket.telephoto.zoomable.EnabledZoomGestures
+import me.saket.telephoto.zoomable.HardwareShortcutsSpec
+import me.saket.telephoto.zoomable.Viewport
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
+import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.spatial.CoordinateSpace
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
+@OptIn(ExperimentalTelephotoApi::class)
 @Composable
 fun ArtworkRenderer(
     currentArtwork: Artwork?,
@@ -60,6 +73,8 @@ fun ArtworkRenderer(
     blurAmount: Int = 0,
     dimAmount: Int = 0,
     greyAmount: Int = 0,
+    zoom: Float = 1.0f,
+    xOffset: Float = 0.5f,
     gestures: EnabledZoomGestures = EnabledZoomGestures.ZoomAndPan,
     onClick: ((Offset) -> Unit)? = null,
     onLongClick: ((Offset) -> Unit)? = null,
@@ -94,10 +109,69 @@ fun ArtworkRenderer(
             if (artwork != null) {
                 val artworkUri = artwork.imageUri
                 val artworkTitle = artwork.title
-                val zoomableImageState = rememberZoomableImageState()
+                val zoomableState = rememberZoomableState(
+                    hardwareShortcutsSpec = HardwareShortcutsSpec.Disabled,
+                )
+                val zoomableImageState = rememberZoomableImageState(zoomableState)
+                var fullyLoaded by remember { mutableStateOf(false) }
                 LaunchedEffect(zoomableImageState.isImageDisplayedInFullQuality) {
                     if (zoomableImageState.isImageDisplayedInFullQuality) {
+                        if (!fullyLoaded) {
+                            // Always start at a set initial state
+                            zoomableState.resetZoom(
+                                snap()
+                            )
+                            zoomableState.zoomTo(zoom, animationSpec = snap())
+                            fullyLoaded = true
+                        }
                         onLoadComplete(artwork)
+                    }
+                }
+                val currentOffsetFromCenter by animateFloatAsState(
+                    xOffset,
+                    label = "ArtworkRendererOffset"
+                )
+                val (minXOffset: Float?, maxXOffset: Float?) = if (fullyLoaded) {
+                    val contentBounds = zoomableState.coordinateSystem.contentBounds(false)
+                    val contentBoundInViewport = with(zoomableState.coordinateSystem) {
+                        contentBounds.sizeIn(CoordinateSpace.Viewport)
+                    }
+                    val viewportSize = zoomableState.coordinateSystem.viewportSize
+                    val widthDifference = contentBoundInViewport.width - viewportSize.width
+                    val heightDifference = contentBoundInViewport.height - viewportSize.height
+                    if (widthDifference != 0f && heightDifference == 0f) {
+                        // Horizontal panning
+                        val maxHorizontalPan = contentBoundInViewport.width - viewportSize.width
+                        val halfway = maxHorizontalPan / 2
+                        // At most pan across 1.8 screenfuls (2 screenfuls + some parallax)
+                        val totalPanDistance = viewportSize.width * 0.8f
+                        val minimum = max(0f, halfway - totalPanDistance / 2)
+                        val maximum = min(maxHorizontalPan, halfway + totalPanDistance / 2)
+                        -minimum to (-maximum + minimum)
+                    } else {
+                        // No horizontal panning possible
+                        null to null
+                    }
+                } else {
+                    null to null
+                }
+                LaunchedEffect(currentOffsetFromCenter, minXOffset, maxXOffset) {
+                    val initialXOffset = zoomableState.contentTransformation.offset.x
+                    if (minXOffset != null && maxXOffset != null) {
+                        val interpolatedXOffset = interpolate(
+                            minXOffset,
+                            maxXOffset,
+                            currentOffsetFromCenter
+                        )
+                        zoomableState.panBy(
+                            Offset(-initialXOffset + interpolatedXOffset, 0f),
+                            snap()
+                        )
+                    }
+                }
+                LaunchedEffect(fullyLoaded, zoom) {
+                    if (fullyLoaded) {
+                        zoomableState.zoomTo(zoom, animationSpec = SnapSpec())
                     }
                 }
                 val maxBlur = 25.dp

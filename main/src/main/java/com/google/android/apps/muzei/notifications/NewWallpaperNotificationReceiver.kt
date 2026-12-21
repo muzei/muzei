@@ -38,7 +38,7 @@ import androidx.preference.PreferenceManager
 import androidx.savedstate.savedState
 import com.google.android.apps.muzei.ArtDetailOpen
 import com.google.android.apps.muzei.ArtworkInfoRedirectActivity
-import com.google.android.apps.muzei.render.ContentUriImageLoader
+import com.google.android.apps.muzei.render.ImageLoader
 import com.google.android.apps.muzei.room.MuzeiDatabase
 import com.google.android.apps.muzei.room.contentUri
 import com.google.android.apps.muzei.room.getCommands
@@ -138,7 +138,7 @@ class NewWallpaperNotificationReceiver : BroadcastReceiver() {
             }
             val largeIconHeight = context.resources
                     .getDimensionPixelSize(android.R.dimen.notification_large_icon_height)
-            val imageLoader = ContentUriImageLoader(contentResolver, artwork.contentUri)
+            val imageLoader = ImageLoader(contentResolver, artwork.contentUri)
             val largeIcon = withContext(Dispatchers.IO) { imageLoader.decode(largeIconHeight) } ?: return
             val bigPicture = withContext(Dispatchers.IO) { imageLoader.decode(400) } ?: return
 

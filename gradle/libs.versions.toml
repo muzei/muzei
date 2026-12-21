@@ -85,7 +85,6 @@ browser = { group = "androidx.browser", name = "browser", version.ref = "browser
 compose-animation-graphics = { group = "androidx.compose.animation", name = "animation-graphics" }
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose" }
 compose-icons = { group = "androidx.compose.material", name = "material-icons-extended" }
-compose-livedata = { group = "androidx.compose.runtime", name = "runtime-livedata" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 compose-ui-tooling-runtime = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }

@@ -46,7 +46,6 @@ import androidx.compose.ui.tooling.preview.Devices.TABLET
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.google.android.apps.muzei.render.MuzeiBlurRenderer
 import com.google.android.apps.muzei.theme.AppTheme
 import net.nurik.roman.muzei.R
 
@@ -59,11 +58,11 @@ fun EffectsScreen(
     modifier: Modifier = Modifier,
 ) {
     val blur =
-        rememberPreferenceSourcedValue(prefs, blurPref, MuzeiBlurRenderer.DEFAULT_BLUR)
+        rememberPreferenceSourcedValue(prefs, blurPref, Prefs.DEFAULT_BLUR)
     val dim =
-        rememberPreferenceSourcedValue(prefs, dimPref, MuzeiBlurRenderer.DEFAULT_MAX_DIM)
+        rememberPreferenceSourcedValue(prefs, dimPref, Prefs.DEFAULT_MAX_DIM)
     val grey =
-        rememberPreferenceSourcedValue(prefs, greyPref, MuzeiBlurRenderer.DEFAULT_GREY)
+        rememberPreferenceSourcedValue(prefs, greyPref, Prefs.DEFAULT_GREY)
     EffectsScreen(
         blur = blur.value,
         onBlurChange = {
@@ -143,13 +142,13 @@ fun EffectsScreen(
 @Composable
 private fun EffectsGrid(
     modifier: Modifier = Modifier,
-    blur: Int = MuzeiBlurRenderer.DEFAULT_BLUR,
+    blur: Int = Prefs.DEFAULT_BLUR,
     onBlurChange: (Int) -> Unit = {},
     onBlurChangeFinished: (() -> Unit) = {},
-    dim: Int = MuzeiBlurRenderer.DEFAULT_MAX_DIM,
+    dim: Int = Prefs.DEFAULT_MAX_DIM,
     onDimChange: (Int) -> Unit = {},
     onDimChangeFinished: (() -> Unit) = {},
-    grey: Int = MuzeiBlurRenderer.DEFAULT_GREY,
+    grey: Int = Prefs.DEFAULT_GREY,
     onGreyChange: (Int) -> Unit = {},
     onGreyChangeFinished: (() -> Unit) = {},
 ) {
@@ -252,9 +251,9 @@ fun EffectsScreenPreview() {
     AppTheme(
         dynamicColor = false
     ) {
-        var blur by remember { mutableIntStateOf(MuzeiBlurRenderer.DEFAULT_BLUR) }
-        var dim by remember { mutableIntStateOf(MuzeiBlurRenderer.DEFAULT_MAX_DIM) }
-        var grey by remember { mutableIntStateOf(MuzeiBlurRenderer.DEFAULT_GREY) }
+        var blur by remember { mutableIntStateOf(Prefs.DEFAULT_BLUR) }
+        var dim by remember { mutableIntStateOf(Prefs.DEFAULT_MAX_DIM) }
+        var grey by remember { mutableIntStateOf(Prefs.DEFAULT_GREY) }
         EffectsScreen(
             blur = blur,
             onBlurChange = { blur = it },

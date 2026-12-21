@@ -45,6 +45,10 @@ object Prefs {
     private const val WALLPAPER_PREFERENCES_NAME = "wallpaper_preferences"
     private const val PREF_MIGRATED = "migrated_from_default"
 
+    const val DEFAULT_BLUR = 250 // max 500
+    const val DEFAULT_GREY = 0 // max 500
+    const val DEFAULT_MAX_DIM = 128 // technical max 255
+
     @Synchronized
     fun getSharedPreferences(context: Context): SharedPreferences {
         val deviceProtectedContext = ContextCompat.createDeviceProtectedStorageContext(context)

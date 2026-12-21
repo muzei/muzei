@@ -17,34 +17,52 @@
 package com.google.android.apps.muzei
 
 import android.annotation.SuppressLint
+import android.app.Presentation
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.service.wallpaper.WallpaperService
+import android.util.DisplayMetrics
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.SurfaceHolder
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
+import androidx.core.content.getSystemService
 import androidx.core.os.UserManagerCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.google.android.apps.muzei.featuredart.BuildConfig.FEATURED_ART_AUTHORITY
 import com.google.android.apps.muzei.notifications.NotificationUpdater
+import com.google.android.apps.muzei.render.ArtworkRenderer
 import com.google.android.apps.muzei.render.ImageLoader
-import com.google.android.apps.muzei.render.MuzeiBlurRenderer
-import com.google.android.apps.muzei.render.RealRenderController
-import com.google.android.apps.muzei.render.RenderController
 import com.google.android.apps.muzei.room.Artwork
 import com.google.android.apps.muzei.room.MuzeiDatabase
 import com.google.android.apps.muzei.room.contentUri
@@ -53,7 +71,11 @@ import com.google.android.apps.muzei.settings.EffectsLockScreenOpen
 import com.google.android.apps.muzei.settings.Prefs
 import com.google.android.apps.muzei.shortcuts.ArtworkInfoShortcutController
 import com.google.android.apps.muzei.sync.ProviderManager
+import com.google.android.apps.muzei.theme.AppTheme
 import com.google.android.apps.muzei.util.collectIn
+import com.google.android.apps.muzei.util.constrain
+import com.google.android.apps.muzei.util.getFlowOf
+import com.google.android.apps.muzei.util.interpolate
 import com.google.android.apps.muzei.wallpaper.LockscreenObserver
 import com.google.android.apps.muzei.wallpaper.WallpaperAnalytics
 import com.google.android.apps.muzei.wearable.WearableController
@@ -66,19 +88,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.rbgrn.android.glwallpaperservice.GLWallpaperService
+import me.saket.telephoto.zoomable.EnabledZoomGestures
 import kotlin.time.Duration.Companion.milliseconds
 
-data class WallpaperSize(val width: Int, val height: Int)
-
-val WallpaperSizeStateFlow = MutableStateFlow<WallpaperSize?>(null)
-
-class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
+class MuzeiWallpaperService : WallpaperService(), LifecycleOwner {
 
     companion object {
         private const val TEMPORARY_FOCUS_DURATION_MILLIS: Long = 3000
@@ -143,20 +162,29 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
     }
 
     inner class MuzeiWallpaperEngine
-        : GLEngine(),
-            LifecycleOwner,
-            DefaultLifecycleObserver,
-            RenderController.Callbacks,
-            MuzeiBlurRenderer.Callbacks {
+        : Engine(),
+        SavedStateRegistryOwner,
+        DefaultLifecycleObserver {
 
-        private lateinit var renderer: MuzeiBlurRenderer
-        private lateinit var renderController: RenderController
+        private var displayCreationRequired = false
+        private lateinit var virtualDisplay: VirtualDisplay
+        private lateinit var presentation: Presentation
         private var currentArtworkColors: WallpaperColors? = null
+
+        private var xOffset by mutableFloatStateOf(0.5f)
+
+        private var zoom by mutableFloatStateOf(1f)
+
+        private var isBlurred by mutableStateOf(true)
+
+        private var onLockScreen by mutableStateOf(false)
 
         private var validDoubleTap: Boolean = false
         private var lastThreeFingerTap = 0L
 
         private val engineLifecycle = LifecycleRegistry(this)
+
+        private val savedStateRegistryController = SavedStateRegistryController.create(this)
 
         private var doubleTapTimeout: Job? = null
 
@@ -166,21 +194,13 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                if (ArtDetailOpen.value) {
-                    // The main activity is visible, so discard any double touches since focus
-                    // should be forced on
-                    return true
-                }
-
                 validDoubleTap = true // processed in onCommand/COMMAND_TAP
 
                 doubleTapTimeout?.cancel()
                 val timeout = ViewConfiguration.getDoubleTapTimeout().toLong()
                 doubleTapTimeout = lifecycleScope.launch {
                     delay(timeout.milliseconds)
-                    queueEvent {
-                        validDoubleTap = false
-                    }
+                    validDoubleTap = false
                 }
                 return true
             }
@@ -190,19 +210,50 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
 
         private var delayedBlur: Job? = null
 
+        private val prefs = Prefs.getSharedPreferences(application)
+        val blurAmount = prefs.getFlowOf(Prefs.PREF_BLUR_AMOUNT) { key ->
+            getInt(key, Prefs.DEFAULT_BLUR)
+        }.stateIn(
+            engineLifecycle.coroutineScope,
+            SharingStarted.WhileSubscribed(5000L),
+            Prefs.DEFAULT_BLUR
+        )
+        val dimAmount = prefs.getFlowOf(Prefs.PREF_DIM_AMOUNT) { key ->
+            getInt(key, Prefs.DEFAULT_MAX_DIM)
+        }.stateIn(
+            engineLifecycle.coroutineScope,
+            SharingStarted.WhileSubscribed(5000L),
+            Prefs.DEFAULT_MAX_DIM
+        )
+        val greyAmount = prefs.getFlowOf(Prefs.PREF_GREY_AMOUNT) { key ->
+            getInt(key, Prefs.DEFAULT_GREY)
+        }.stateIn(
+            engineLifecycle.coroutineScope,
+            SharingStarted.WhileSubscribed(5000L),
+            Prefs.DEFAULT_GREY
+        )
+        val lockBlurAmount = prefs.getFlowOf(Prefs.PREF_LOCK_BLUR_AMOUNT) { key ->
+            getInt(key, Prefs.DEFAULT_BLUR)
+        }.stateIn(engineLifecycle.coroutineScope, SharingStarted.WhileSubscribed(5000L), 0)
+        val lockDimAmount = prefs.getFlowOf(Prefs.PREF_LOCK_DIM_AMOUNT) { key ->
+            getInt(key, Prefs.DEFAULT_MAX_DIM)
+        }.stateIn(
+            engineLifecycle.coroutineScope,
+            SharingStarted.WhileSubscribed(5000L),
+            Prefs.DEFAULT_MAX_DIM
+        )
+        val lockGreyAmount = prefs.getFlowOf(Prefs.PREF_LOCK_GREY_AMOUNT) { key ->
+            getInt(key, Prefs.DEFAULT_GREY)
+        }.stateIn(
+            engineLifecycle.coroutineScope,
+            SharingStarted.WhileSubscribed(5000L),
+            Prefs.DEFAULT_GREY
+        )
+
         override fun onCreate(surfaceHolder: SurfaceHolder) {
-            super<GLEngine>.onCreate(surfaceHolder)
+            super<Engine>.onCreate(surfaceHolder)
 
-            renderer = MuzeiBlurRenderer(this@MuzeiWallpaperService, this, isPreview)
-            renderController = RealRenderController(this@MuzeiWallpaperService,
-                    renderer, this)
-            engineLifecycle.addObserver(renderController)
-            setEGLContextClientVersion(2)
-            setEGLConfigChooser(8, 8, 8, 0, 0, 0)
-            setRenderer(renderer)
-            renderMode = RENDERMODE_WHEN_DIRTY
-            requestRender()
-
+            savedStateRegistryController.performRestore(null)
             engineLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
             engineLifecycle.addObserver(WallpaperAnalytics(this@MuzeiWallpaperService))
             engineLifecycle.addObserver(LockscreenObserver(this@MuzeiWallpaperService, this))
@@ -216,7 +267,6 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
                             }
                     }
                 }
-
             }
 
             // Use the MuzeiWallpaperService's lifecycle to wait for the user to unlock
@@ -224,19 +274,14 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
             setTouchEventsEnabled(true)
             setOffsetNotificationsEnabled(true)
             EffectsLockScreenOpen.collectIn(this) { isEffectsLockScreenOpen ->
-                renderController.onLockScreen = isEffectsLockScreenOpen
-            }
-            ArtDetailOpen.collectIn(this) { isArtDetailOpened ->
-                cancelDelayedBlur()
-                queueEvent { renderer.setIsBlurred(!isArtDetailOpened, true) }
-            }
-
-            ArtDetailViewport.getChanges().collectIn(this) {
-                requestRender()
+                onLockScreen = isEffectsLockScreenOpen
             }
         }
 
         override val lifecycle: Lifecycle = engineLifecycle
+
+        override val savedStateRegistry: SavedStateRegistry =
+            savedStateRegistryController.savedStateRegistry
 
         override fun onStart(owner: LifecycleOwner) {
             // The MuzeiWallpaperService only gets to ON_START when the user is unlocked
@@ -261,31 +306,86 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
         override fun onComputeColors(): WallpaperColors? =
             currentArtworkColors ?: super.onComputeColors()
 
+        override fun onSurfaceCreated(holder: SurfaceHolder?) {
+            super.onSurfaceCreated(holder)
+            displayCreationRequired = true
+        }
+
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
-            if (!isPreview) {
-                WallpaperSizeStateFlow.value = WallpaperSize(width, height)
+            if (displayCreationRequired) {
+                val displayManager = requireNotNull(getSystemService<DisplayManager>())
+                virtualDisplay = displayManager.createVirtualDisplay(
+                    "Muzei",
+                    width,
+                    height,
+                    DisplayMetrics.DENSITY_DEFAULT,
+                    holder.surface,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+                )
+                val composeView = ComposeView(this@MuzeiWallpaperService).apply {
+                    setViewTreeLifecycleOwner(this@MuzeiWallpaperEngine)
+                    setViewTreeSavedStateRegistryOwner(this@MuzeiWallpaperEngine)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_LOW
+                    }
+                    val database = MuzeiDatabase.getInstance(this@MuzeiWallpaperService)
+                    val currentArtworkFlow = database.artworkDao().getCurrentArtworkFlow()
+                        .filterNotNull()
+                    setContent {
+                        AppTheme(
+                            dynamicColor = false
+                        ) {
+                            val currentArtwork by currentArtworkFlow.collectAsStateWithLifecycle(
+                                null
+                            )
+                            val blurAmount by blurAmount.collectAsState()
+                            val lockBlurAmount by lockBlurAmount.collectAsState()
+                            val dimAmount by dimAmount.collectAsState()
+                            val lockDimAmount by lockDimAmount.collectAsState()
+                            val greyAmount by greyAmount.collectAsState()
+                            val lockGreyAmount by lockGreyAmount.collectAsState()
+                            ArtworkRenderer(
+                                currentArtwork,
+                                blurAmount = if (onLockScreen) lockBlurAmount else if (isBlurred) blurAmount else 0,
+                                dimAmount = if (onLockScreen) lockDimAmount else if (isBlurred) dimAmount else 0,
+                                greyAmount = if (onLockScreen) lockGreyAmount else if (isBlurred) greyAmount else 0,
+                                zoom = zoom,
+                                xOffset = xOffset,
+                                gestures = EnabledZoomGestures.None,
+                            )
+                        }
+                    }
+                }
+                presentation = Presentation(this@MuzeiWallpaperService, virtualDisplay.display)
+                presentation.setContentView(composeView)
+                presentation.show()
+                displayCreationRequired = false
+            } else {
+                virtualDisplay.resize(width, height, DisplayMetrics.DENSITY_DEFAULT)
             }
-            renderController.reloadCurrentArtwork()
         }
 
         override fun onDestroy() {
             wallpaperLifecycle.removeObserver(this)
             engineLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-            queueEvent {
-                renderer.destroy()
-            }
-            super<GLEngine>.onDestroy()
+            presentation.dismiss()
+            virtualDisplay.release()
+            super<Engine>.onDestroy()
         }
 
         fun lockScreenVisibleChanged(isLockScreenVisible: Boolean) {
             if (!EffectsLockScreenOpen.value) {
-                renderController.onLockScreen = isLockScreenVisible
+                onLockScreen = isLockScreenVisible
             }
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
-            renderController.visible = visible
+            if (visible) {
+                presentation.show()
+            } else {
+                presentation.hide()
+            }
         }
 
         override fun onOffsetsChanged(
@@ -298,12 +398,12 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
         ) {
             super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset,
                     yPixelOffset)
-            renderer.setNormalOffsetX(xOffset)
+            this.xOffset = xOffset
         }
 
         override fun onZoomChanged(zoom: Float) {
             super.onZoomChanged(zoom)
-            renderer.setZoom(zoom)
+            this.zoom = interpolate(1f, 1.1f, 1 - zoom.constrain(0f, 1f))
         }
 
         override fun onCommand(
@@ -333,11 +433,9 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
                         param(FirebaseAnalytics.Param.CONTENT_TYPE, type)
                     }
                     // Temporarily toggle focused/blurred
-                    queueEvent {
-                        renderer.setIsBlurred(!renderer.isBlurred, false)
-                        // Schedule a re-blur
-                        delayedBlur()
-                    }
+                    isBlurred = false
+                    // Schedule a re-blur
+                    delayedBlur()
                 }
                 Prefs.PREF_TAP_ACTION_NEXT -> {
                     lifecycleScope.launch {
@@ -392,28 +490,14 @@ class MuzeiWallpaperService : GLWallpaperService(), LifecycleOwner {
         }
 
         private fun delayedBlur() {
-            if (ArtDetailOpen.value || renderer.isBlurred) {
+            if (isBlurred) {
                 return
             }
 
             cancelDelayedBlur()
             delayedBlur = lifecycleScope.launch {
                 delay(TEMPORARY_FOCUS_DURATION_MILLIS.milliseconds)
-                queueEvent {
-                    renderer.setIsBlurred(isBlurred = true, artDetailMode = false)
-                }
-            }
-        }
-
-        override fun requestRender() {
-            if (renderController.visible) {
-                super.requestRender()
-            }
-        }
-
-        override fun queueEventOnGlThread(event: () -> Unit) {
-            queueEvent {
-                event()
+                isBlurred = true
             }
         }
     }

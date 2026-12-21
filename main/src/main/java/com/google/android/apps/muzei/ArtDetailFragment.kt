@@ -54,10 +54,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
 import com.google.android.apps.muzei.notifications.NewWallpaperNotificationReceiver
 import com.google.android.apps.muzei.render.ArtworkRenderer
-import com.google.android.apps.muzei.render.ArtworkSizeStateFlow
-import com.google.android.apps.muzei.render.SwitchingPhotosDone
-import com.google.android.apps.muzei.render.SwitchingPhotosInProgress
-import com.google.android.apps.muzei.render.SwitchingPhotosStateFlow
 import com.google.android.apps.muzei.room.MuzeiDatabase
 import com.google.android.apps.muzei.room.getCommands
 import com.google.android.apps.muzei.room.openArtworkInfo
@@ -81,7 +77,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.nurik.roman.muzei.R
@@ -126,15 +121,6 @@ class ArtDetailFragment : Fragment(R.layout.art_detail_fragment) {
                 R.id.source_action_10)
     }
 
-    private var currentViewportId = 0
-    private var wallpaperAspectRatio: Float = 0f
-    private var artworkAspectRatio: Float = 0f
-    private var guardViewportChangeListener: Boolean = false
-    private var deferResetViewport: Boolean = false
-
-    private val showBackgroundImage by lazy {
-        requireActivity().isInMultiWindowMode
-    }
     private val metadataSlideDistance by lazy {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8f, resources.displayMetrics)
     }
@@ -242,7 +228,6 @@ class ArtDetailFragment : Fragment(R.layout.art_detail_fragment) {
         }
         TooltipCompat.setTooltipText(binding.nextArtwork, binding.nextArtwork.contentDescription)
 
-        binding.backgroundImage.isVisible = showBackgroundImage
         binding.backgroundImage.setContent {
             AppTheme(
                 dynamicColor = false
@@ -255,6 +240,7 @@ class ArtDetailFragment : Fragment(R.layout.art_detail_fragment) {
                     modifier = Modifier.fillMaxSize(),
                     onClick = {
                         showChrome = !showChrome
+                        showHideChrome(showChrome)
                         animateChromeVisibility(showChrome)
                     },
                     onLongClick = {
@@ -265,61 +251,6 @@ class ArtDetailFragment : Fragment(R.layout.art_detail_fragment) {
                         }
                     },
                 )
-            }
-        }
-
-        binding.panScaleProxy.apply {
-            // Don't show the PanScaleProxyView when the background image is visible
-            isVisible = !showBackgroundImage
-            setMaxZoom(5)
-            onViewportChanged = {
-                if (!guardViewportChangeListener) {
-                    ArtDetailViewport.setViewport(
-                            currentViewportId, binding.panScaleProxy.currentViewport, true)
-                }
-            }
-            onSingleTapUp = {
-                showChrome = !showChrome
-                showHideChrome(showChrome)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val scope = viewLifecycleOwner.lifecycleScope
-                onLongPress = {
-                    scope.launch {
-                        showWidgetPreview(requireContext().applicationContext)
-                    }
-                }
-            }
-        }
-
-        WallpaperSizeStateFlow.filterNotNull().collectIn(viewLifecycleOwner) { size ->
-            wallpaperAspectRatio = if (size.height > 0) {
-                size.width * 1f / size.height
-            } else {
-                binding.panScaleProxy.width * 1f / binding.panScaleProxy.height
-            }
-            resetProxyViewport()
-        }
-
-        ArtworkSizeStateFlow.filterNotNull().collectIn(viewLifecycleOwner) { size ->
-            artworkAspectRatio = size.width * 1f / size.height
-            resetProxyViewport()
-        }
-
-        ArtDetailViewport.getChanges().collectIn(viewLifecycleOwner) { isFromUser ->
-            if (!isFromUser) {
-                guardViewportChangeListener = true
-                binding.panScaleProxy.setViewport(ArtDetailViewport.getViewport(currentViewportId))
-                guardViewportChangeListener = false
-            }
-        }
-
-        SwitchingPhotosStateFlow.filterNotNull().collectIn(viewLifecycleOwner) { switchingPhotos ->
-            currentViewportId = switchingPhotos.viewportId
-            binding.panScaleProxy.panScaleEnabled = switchingPhotos is SwitchingPhotosDone
-            // Process deferred artwork size change when done switching
-            if (switchingPhotos is SwitchingPhotosDone && deferResetViewport) {
-                resetProxyViewport()
             }
         }
 
@@ -419,20 +350,6 @@ class ArtDetailFragment : Fragment(R.layout.art_detail_fragment) {
                     }
                 }
         }
-    }
-
-    private fun resetProxyViewport() {
-        if (wallpaperAspectRatio == 0f || artworkAspectRatio == 0f) {
-            return
-        }
-
-        deferResetViewport = false
-        if (SwitchingPhotosStateFlow.value is SwitchingPhotosInProgress) {
-            deferResetViewport = true
-            return
-        }
-
-        binding.panScaleProxy.relativeAspectRatio = artworkAspectRatio / wallpaperAspectRatio
     }
 
     override fun onStop() {

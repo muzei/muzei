@@ -56,7 +56,6 @@ import androidx.compose.ui.tooling.preview.Devices.PHONE
 import androidx.compose.ui.tooling.preview.Devices.TABLET
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.edit
-import com.google.android.apps.muzei.render.MuzeiBlurRenderer
 import com.google.android.apps.muzei.theme.AppTheme
 import kotlinx.coroutines.launch
 import net.nurik.roman.muzei.R
@@ -167,7 +166,7 @@ private fun EffectsSettingsActions(
                 // Update the lock screen effect to match the updated home screen
                 prefs.callbackFlow(
                     Prefs.PREF_BLUR_AMOUNT,
-                    MuzeiBlurRenderer.DEFAULT_BLUR,
+                    Prefs.DEFAULT_BLUR,
                     getValue = { prefs, prefName, defaultValue ->
                         prefs.getInt(prefName, defaultValue)
                     }
@@ -181,7 +180,7 @@ private fun EffectsSettingsActions(
                 // Update the home screen effect to match the updated lock screen
                 prefs.callbackFlow(
                     Prefs.PREF_LOCK_BLUR_AMOUNT,
-                    MuzeiBlurRenderer.DEFAULT_BLUR,
+                    Prefs.DEFAULT_BLUR,
                     getValue = { prefs, prefName, defaultValue ->
                         prefs.getInt(prefName, defaultValue)
                     }
@@ -195,7 +194,7 @@ private fun EffectsSettingsActions(
                 // Update the lock screen effect to match the updated home screen
                 prefs.callbackFlow(
                     Prefs.PREF_DIM_AMOUNT,
-                    MuzeiBlurRenderer.DEFAULT_MAX_DIM,
+                    Prefs.DEFAULT_MAX_DIM,
                     getValue = { prefs, prefName, defaultValue ->
                         prefs.getInt(prefName, defaultValue)
                     }
@@ -209,7 +208,7 @@ private fun EffectsSettingsActions(
                 // Update the home screen effect to match the updated lock screen
                 prefs.callbackFlow(
                     Prefs.PREF_LOCK_DIM_AMOUNT,
-                    MuzeiBlurRenderer.DEFAULT_MAX_DIM,
+                    Prefs.DEFAULT_MAX_DIM,
                     getValue = { prefs, prefName, defaultValue ->
                         prefs.getInt(prefName, defaultValue)
                     }
@@ -223,7 +222,7 @@ private fun EffectsSettingsActions(
                 // Update the lock screen effect to match the updated home screen
                 prefs.callbackFlow(
                     Prefs.PREF_GREY_AMOUNT,
-                    MuzeiBlurRenderer.DEFAULT_GREY,
+                    Prefs.DEFAULT_GREY,
                     getValue = { prefs, prefName, defaultValue ->
                         prefs.getInt(prefName, defaultValue)
                     }
@@ -237,7 +236,7 @@ private fun EffectsSettingsActions(
                 // Update the home screen effect to match the updated lock screen
                 prefs.callbackFlow(
                     Prefs.PREF_LOCK_GREY_AMOUNT,
-                    MuzeiBlurRenderer.DEFAULT_GREY,
+                    Prefs.DEFAULT_GREY,
                     getValue = { prefs, prefName, defaultValue ->
                         prefs.getInt(prefName, defaultValue)
                     }
@@ -268,21 +267,21 @@ private fun EffectsSettingsActions(
                         Prefs.PREF_LOCK_BLUR_AMOUNT,
                         prefs.getInt(
                             Prefs.PREF_BLUR_AMOUNT,
-                            MuzeiBlurRenderer.DEFAULT_BLUR
+                            Prefs.DEFAULT_BLUR
                         )
                     )
                     putInt(
                         Prefs.PREF_LOCK_DIM_AMOUNT,
                         prefs.getInt(
                             Prefs.PREF_DIM_AMOUNT,
-                            MuzeiBlurRenderer.DEFAULT_MAX_DIM
+                            Prefs.DEFAULT_MAX_DIM
                         )
                     )
                     putInt(
                         Prefs.PREF_LOCK_GREY_AMOUNT,
                         prefs.getInt(
                             Prefs.PREF_GREY_AMOUNT,
-                            MuzeiBlurRenderer.DEFAULT_GREY
+                            Prefs.DEFAULT_GREY
                         )
                     )
                 }
@@ -293,21 +292,21 @@ private fun EffectsSettingsActions(
                         Prefs.PREF_BLUR_AMOUNT,
                         prefs.getInt(
                             Prefs.PREF_LOCK_BLUR_AMOUNT,
-                            MuzeiBlurRenderer.DEFAULT_BLUR
+                            Prefs.DEFAULT_BLUR
                         )
                     )
                     putInt(
                         Prefs.PREF_DIM_AMOUNT,
                         prefs.getInt(
                             Prefs.PREF_LOCK_DIM_AMOUNT,
-                            MuzeiBlurRenderer.DEFAULT_MAX_DIM
+                            Prefs.DEFAULT_MAX_DIM
                         )
                     )
                     putInt(
                         Prefs.PREF_GREY_AMOUNT,
                         prefs.getInt(
                             Prefs.PREF_LOCK_GREY_AMOUNT,
-                            MuzeiBlurRenderer.DEFAULT_GREY
+                            Prefs.DEFAULT_GREY
                         )
                     )
                 }
@@ -355,27 +354,27 @@ private fun EffectsSettingsActions(
                 prefs.edit {
                     putInt(
                         Prefs.PREF_BLUR_AMOUNT,
-                        MuzeiBlurRenderer.DEFAULT_BLUR
+                        Prefs.DEFAULT_BLUR
                     )
                     putInt(
                         Prefs.PREF_DIM_AMOUNT,
-                        MuzeiBlurRenderer.DEFAULT_MAX_DIM
+                        Prefs.DEFAULT_MAX_DIM
                     )
                     putInt(
                         Prefs.PREF_GREY_AMOUNT,
-                        MuzeiBlurRenderer.DEFAULT_GREY
+                        Prefs.DEFAULT_GREY
                     )
                     putInt(
                         Prefs.PREF_LOCK_BLUR_AMOUNT,
-                        MuzeiBlurRenderer.DEFAULT_BLUR
+                        Prefs.DEFAULT_BLUR
                     )
                     putInt(
                         Prefs.PREF_LOCK_DIM_AMOUNT,
-                        MuzeiBlurRenderer.DEFAULT_MAX_DIM
+                        Prefs.DEFAULT_MAX_DIM
                     )
                     putInt(
                         Prefs.PREF_LOCK_GREY_AMOUNT,
-                        MuzeiBlurRenderer.DEFAULT_GREY
+                        Prefs.DEFAULT_GREY
                     )
                 }
             }

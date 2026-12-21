@@ -29,11 +29,6 @@
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/background_image"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone"/>
-    <com.google.android.apps.muzei.util.PanScaleProxyView
-        android:id="@+id/pan_scale_proxy"
-        android:layout_width="match_parent"
         android:layout_height="match_parent"/>
 
     <FrameLayout

@@ -38,7 +38,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.preference.PreferenceManager
 import com.google.android.apps.muzei.notifications.NotificationSettingsDialogFragment
 import com.google.android.apps.muzei.render.ArtworkRenderer
-import com.google.android.apps.muzei.render.MuzeiBlurRenderer
 import com.google.android.apps.muzei.room.MuzeiDatabase
 import com.google.android.apps.muzei.settings.EffectsFragment
 import com.google.android.apps.muzei.settings.EffectsLockScreenOpen
@@ -229,29 +228,29 @@ class MuzeiActivityViewModel(application: Application): AndroidViewModel(applica
 
     private val prefs = Prefs.getSharedPreferences(application)
     val blurAmount = prefs.getFlowOf(Prefs.PREF_BLUR_AMOUNT) { key ->
-        getInt(key, MuzeiBlurRenderer.DEFAULT_BLUR)
+        getInt(key, Prefs.DEFAULT_BLUR)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 800)
     val dimAmount = prefs.getFlowOf(Prefs.PREF_DIM_AMOUNT) { key ->
-        getInt(key, MuzeiBlurRenderer.DEFAULT_MAX_DIM)
+        getInt(key, Prefs.DEFAULT_MAX_DIM)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000L),
-        MuzeiBlurRenderer.DEFAULT_MAX_DIM
+        Prefs.DEFAULT_MAX_DIM
     )
     val greyAmount = prefs.getFlowOf(Prefs.PREF_GREY_AMOUNT) { key ->
-        getInt(key, MuzeiBlurRenderer.DEFAULT_GREY)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), MuzeiBlurRenderer.DEFAULT_GREY)
+        getInt(key, Prefs.DEFAULT_GREY)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), Prefs.DEFAULT_GREY)
     val lockBlurAmount = prefs.getFlowOf(Prefs.PREF_LOCK_BLUR_AMOUNT) { key ->
-        getInt(key, MuzeiBlurRenderer.DEFAULT_BLUR)
+        getInt(key, Prefs.DEFAULT_BLUR)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
     val lockDimAmount = prefs.getFlowOf(Prefs.PREF_LOCK_DIM_AMOUNT) { key ->
-        getInt(key, MuzeiBlurRenderer.DEFAULT_MAX_DIM)
+        getInt(key, Prefs.DEFAULT_MAX_DIM)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000L),
-        MuzeiBlurRenderer.DEFAULT_MAX_DIM
+        Prefs.DEFAULT_MAX_DIM
     )
     val lockGreyAmount = prefs.getFlowOf(Prefs.PREF_LOCK_GREY_AMOUNT) { key ->
-        getInt(key, MuzeiBlurRenderer.DEFAULT_GREY)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), MuzeiBlurRenderer.DEFAULT_GREY)
+        getInt(key, Prefs.DEFAULT_GREY)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), Prefs.DEFAULT_GREY)
 }

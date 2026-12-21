@@ -111,7 +111,6 @@ dependencies {
     implementation libs.core
     implementation libs.lifecycle.livedata
     implementation libs.fragment
-    implementation libs.exifInterface
     implementation libs.preference
     implementation libs.recyclerView
     implementation libs.watchface.complications.data

@@ -17,7 +17,6 @@
 package com.google.android.apps.muzei.render
 
 import android.content.ContentResolver
-import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -28,8 +27,6 @@ import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.nurik.roman.muzei.androidclientcommon.BuildConfig
-import java.io.FileNotFoundException
-import java.io.IOException
 import java.io.InputStream
 import kotlin.math.max
 
@@ -47,9 +44,12 @@ fun InputStream.isValidImage(): Boolean {
 }
 
 /**
- * Base class for loading images with the correct rotation
+ * Class for loading images from a [ContentResolver] with the correct rotation
  */
-sealed class ImageLoader {
+class ImageLoader(
+    private val contentResolver: ContentResolver,
+    private val uri: Uri,
+) {
 
     companion object {
         private const val TAG = "ImageLoader"
@@ -60,29 +60,8 @@ sealed class ImageLoader {
                 targetWidth: Int = 0,
                 targetHeight: Int = targetWidth
         ) = withContext(Dispatchers.IO) {
-            ContentUriImageLoader(contentResolver, uri)
+            ImageLoader(contentResolver, uri)
                     .decode(targetWidth, targetHeight)
-        }
-    }
-
-    fun getSize(): Pair<Int, Int> {
-        return try {
-            val (originalWidth, originalHeight) = openInputStream()?.use { input ->
-                val options = BitmapFactory.Options().apply {
-                    inJustDecodeBounds = true
-                }
-                BitmapFactory.decodeStream(input, null, options)
-                options.outWidth to options.outHeight
-            } ?: return 0 to 0
-            val rotation = getRotation()
-            val width = if (rotation == 90 || rotation == 270) originalHeight else originalWidth
-            val height = if (rotation == 90 || rotation == 270) originalWidth else originalHeight
-            return width to height
-        } catch (e: Exception) {
-            if (BuildConfig.DEBUG) {
-                Log.w(TAG, "Error decoding ${toString()}: ${e.message}")
-            }
-            0 to 0
         }
     }
 
@@ -137,7 +116,7 @@ sealed class ImageLoader {
         }
     }
 
-    fun getRotation(): Int = try {
+    private fun getRotation(): Int = try {
         openInputStream()?.use { input ->
             val exifInterface = ExifInterface(input)
             when (exifInterface.getAttributeInt(ExifInterface.TAG_ORIENTATION,
@@ -155,39 +134,9 @@ sealed class ImageLoader {
         0
     }
 
-    abstract fun openInputStream() : InputStream?
-}
-
-/**
- * An [ImageLoader] capable of loading images from a [ContentResolver]
- */
-class ContentUriImageLoader(
-        private val contentResolver: ContentResolver,
-        private val uri: Uri
-) : ImageLoader() {
-
-    @Throws(FileNotFoundException::class)
-    override fun openInputStream(): InputStream? =
-            contentResolver.openInputStream(uri)
+    private fun openInputStream(): InputStream? = contentResolver.openInputStream(uri)
 
     override fun toString(): String {
         return uri.toString()
-    }
-}
-
-/**
- * An [ImageLoader] capable of loading images from [AssetManager]
- */
-class AssetImageLoader(
-        private val assetManager: AssetManager,
-        private val fileName: String
-) : ImageLoader() {
-
-    @Throws(IOException::class)
-    override fun openInputStream(): InputStream =
-            assetManager.open(fileName)
-
-    override fun toString(): String {
-        return fileName
     }
 }

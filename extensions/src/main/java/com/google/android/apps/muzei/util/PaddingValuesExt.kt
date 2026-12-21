@@ -73,7 +73,3 @@ fun PaddingValues.only(
 operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
     return CombinedPaddingValues(this, other) { first, second -> first + second }
 }
-
-operator fun PaddingValues.minus(other: PaddingValues): PaddingValues {
-    return CombinedPaddingValues(this, other) { first, second -> first - second }
-}
