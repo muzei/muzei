@@ -324,10 +324,10 @@ class MuzeiBlurRenderer(
             destroyPictures()
 
             if (hasBitmap) {
-                // Calculate image darkness to determine dim amount
+                // Calculate image luminance to determine dim amount
                 var tempBitmap = imageLoader.decode(64)
-                val darkness = tempBitmap.darkness()
-                dimAmount = (maxDim * (1 - DIM_RANGE + DIM_RANGE * sqrt(darkness.toDouble()))).toInt()
+                val luminance = tempBitmap.luminance()
+                dimAmount = (maxDim * (1 - DIM_RANGE + DIM_RANGE * sqrt(luminance.toDouble()))).toInt()
                 tempBitmap?.recycle()
 
                 // Create the GLPicture objects

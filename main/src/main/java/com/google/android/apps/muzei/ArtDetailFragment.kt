@@ -31,18 +31,11 @@ import android.view.ViewGroup
 import android.view.ViewPropertyAnimator
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.RemoteActionCompat
 import androidx.core.content.res.ResourcesCompat
@@ -60,6 +53,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
 import com.google.android.apps.muzei.notifications.NewWallpaperNotificationReceiver
+import com.google.android.apps.muzei.render.ArtworkRenderer
 import com.google.android.apps.muzei.render.ArtworkSizeStateFlow
 import com.google.android.apps.muzei.render.SwitchingPhotosDone
 import com.google.android.apps.muzei.render.SwitchingPhotosInProgress
@@ -70,7 +64,6 @@ import com.google.android.apps.muzei.room.openArtworkInfo
 import com.google.android.apps.muzei.settings.AboutActivity
 import com.google.android.apps.muzei.sync.ProviderManager
 import com.google.android.apps.muzei.theme.AppTheme
-import com.google.android.apps.muzei.util.LoadAwareAnimatedContent
 import com.google.android.apps.muzei.util.autoCleared
 import com.google.android.apps.muzei.util.collectIn
 import com.google.android.apps.muzei.util.makeCubicGradientScrimDrawable
@@ -255,41 +248,23 @@ class ArtDetailFragment : Fragment(R.layout.art_detail_fragment) {
                 dynamicColor = false
             ) {
                 val currentArtwork by viewModel.currentArtwork.collectAsState()
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    LoadAwareAnimatedContent(
-                        currentArtwork,
-                        label = "backgroundImage",
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            fadeIn(animationSpec = tween(750))
-                                .togetherWith(fadeOut(animationSpec = tween(750)))
-                        },
-                        contentAlignment = Alignment.Center,
-                        contentKey = { it?.id }
-                    ) { artwork, onLoadComplete ->
-                        if (artwork != null) {
-                            val scope = rememberCoroutineScope()
-                            val context = LocalContext.current
-                            ArtDetailImage(
-                                artwork,
-                                modifier = Modifier.fillMaxSize(),
-                                onLoadComplete = onLoadComplete,
-                                contentScale = ContentScale.Crop,
-                                onClick = {
-                                    showChrome = !showChrome
-                                    animateChromeVisibility(showChrome)
-                                },
-                                onLongClick = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                        scope.launch {
-                                            showWidgetPreview(context.applicationContext)
-                                        }
-                                    }
-                                },
-                            )
+                val scope = rememberCoroutineScope()
+                val context = LocalContext.current
+                ArtworkRenderer(
+                    currentArtwork = currentArtwork,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = {
+                        showChrome = !showChrome
+                        animateChromeVisibility(showChrome)
+                    },
+                    onLongClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            scope.launch {
+                                showWidgetPreview(context.applicationContext)
+                            }
                         }
-                    }
-                }
+                    },
+                )
             }
         }
 

@@ -24,24 +24,37 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.commit
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.preference.PreferenceManager
 import com.google.android.apps.muzei.notifications.NotificationSettingsDialogFragment
-import com.google.android.apps.muzei.render.MuzeiRendererFragment
+import com.google.android.apps.muzei.render.ArtworkRenderer
+import com.google.android.apps.muzei.render.MuzeiBlurRenderer
+import com.google.android.apps.muzei.room.MuzeiDatabase
 import com.google.android.apps.muzei.settings.EffectsFragment
+import com.google.android.apps.muzei.settings.EffectsLockScreenOpen
+import com.google.android.apps.muzei.settings.Prefs
+import com.google.android.apps.muzei.theme.AppTheme
 import com.google.android.apps.muzei.util.collectIn
+import com.google.android.apps.muzei.util.getFlowOf
 import com.google.android.apps.muzei.wallpaper.WallpaperActiveState
 import com.google.android.apps.muzei.wallpaper.initializeWallpaperActiveState
 import com.google.firebase.Firebase
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.analytics
 import com.google.firebase.analytics.logEvent
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import me.saket.telephoto.zoomable.EnabledZoomGestures
 import net.nurik.roman.muzei.BuildConfig
 import net.nurik.roman.muzei.R
 import net.nurik.roman.muzei.databinding.MuzeiActivityBinding
@@ -52,7 +65,7 @@ val Activity.isPreviewMode get() = intent?.extras?.getBoolean(PREVIEW_MODE) == t
 class MuzeiActivity : AppCompatActivity() {
     private lateinit var binding: MuzeiActivityBinding
     private var fadeIn = false
-    private var renderLocally = false
+    private var renderLocally by mutableStateOf(false)
     private val viewModel : MuzeiActivityViewModel by viewModels()
 
     private val currentFragment: Fragment
@@ -97,7 +110,7 @@ class MuzeiActivity : AppCompatActivity() {
                     IntroFragment()
                 }
             }.also {
-                updateRenderLocally(it is EffectsFragment)
+                renderLocally = it is EffectsFragment
             }
         }
 
@@ -120,6 +133,31 @@ class MuzeiActivity : AppCompatActivity() {
             fadeIn = true
         }
 
+        binding.localRenderer.setContent {
+            AppTheme(
+                dynamicColor = false
+            ) {
+                if (renderLocally) {
+                    val currentArtwork by viewModel.currentArtwork.collectAsState()
+                    val isEffectsLockScreenOpen by EffectsLockScreenOpen.collectAsState()
+                    val blurAmount by viewModel.blurAmount.collectAsState()
+                    val lockBlurAmount by viewModel.lockBlurAmount.collectAsState()
+                    val dimAmount by viewModel.dimAmount.collectAsState()
+                    val lockDimAmount by viewModel.lockDimAmount.collectAsState()
+                    val greyAmount by viewModel.greyAmount.collectAsState()
+                    val lockGreyAmount by viewModel.lockGreyAmount.collectAsState()
+                    ArtworkRenderer(
+                        currentArtwork = currentArtwork,
+                        modifier = Modifier.fillMaxSize(),
+                        blurAmount = if (isEffectsLockScreenOpen) lockBlurAmount else blurAmount,
+                        dimAmount = if (isEffectsLockScreenOpen) lockDimAmount else dimAmount,
+                        greyAmount = if (isEffectsLockScreenOpen) lockGreyAmount else greyAmount,
+                        gestures = EnabledZoomGestures.None,
+                    )
+                }
+            }
+        }
+
         WallpaperActiveState.collectIn(this) {
             val fragment = currentFragment
             val oldFragment = binding.container.getFragment<Fragment?>()
@@ -137,7 +175,7 @@ class MuzeiActivity : AppCompatActivity() {
             }
         }
 
-        viewModel.onSeenTutorial().collectIn(this) {
+        viewModel.onSeenTutorial.collectIn(this) {
             val fragment = currentFragment
             if (!fragment::class.java.isInstance(binding.container.getFragment())) {
                 // Only replace the Fragment if there was a change
@@ -175,47 +213,45 @@ class MuzeiActivity : AppCompatActivity() {
             fadeIn = false
         }
     }
-
-    private fun updateRenderLocally(renderLocally: Boolean) {
-        if (this.renderLocally == renderLocally) {
-            return
-        }
-
-        this.renderLocally = renderLocally
-
-        val fm = supportFragmentManager
-        val localRenderFragment = binding.localRenderContainer.getFragment<MuzeiRendererFragment?>()
-        if (renderLocally) {
-            if (localRenderFragment == null) {
-                fm.commit {
-                    setReorderingAllowed(true)
-                    add(R.id.local_render_container, MuzeiRendererFragment())
-                }
-            }
-        } else {
-            if (localRenderFragment != null) {
-                fm.commit {
-                    setReorderingAllowed(true)
-                    remove(localRenderFragment)
-                }
-            }
-        }
-    }
 }
 
 class MuzeiActivityViewModel(application: Application): AndroidViewModel(application) {
     private val sp: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(application)
 
-    fun onSeenTutorial(): Flow<Boolean> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (TutorialFragment.PREF_SEEN_TUTORIAL == key) {
-                trySend(sp.getBoolean(TutorialFragment.PREF_SEEN_TUTORIAL, false))
-            }
-        }
-        sp.registerOnSharedPreferenceChangeListener(listener)
-
-        awaitClose {
-            sp.unregisterOnSharedPreferenceChangeListener(listener)
-        }
+    val onSeenTutorial = sp.getFlowOf(TutorialFragment.PREF_SEEN_TUTORIAL) { key ->
+        getBoolean(key, false)
     }
+
+    private val database = MuzeiDatabase.getInstance(application)
+
+    val currentArtwork = database.artworkDao().getCurrentArtworkFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+
+    private val prefs = Prefs.getSharedPreferences(application)
+    val blurAmount = prefs.getFlowOf(Prefs.PREF_BLUR_AMOUNT) { key ->
+        getInt(key, MuzeiBlurRenderer.DEFAULT_BLUR)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 800)
+    val dimAmount = prefs.getFlowOf(Prefs.PREF_DIM_AMOUNT) { key ->
+        getInt(key, MuzeiBlurRenderer.DEFAULT_MAX_DIM)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000L),
+        MuzeiBlurRenderer.DEFAULT_MAX_DIM
+    )
+    val greyAmount = prefs.getFlowOf(Prefs.PREF_GREY_AMOUNT) { key ->
+        getInt(key, MuzeiBlurRenderer.DEFAULT_GREY)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), MuzeiBlurRenderer.DEFAULT_GREY)
+    val lockBlurAmount = prefs.getFlowOf(Prefs.PREF_LOCK_BLUR_AMOUNT) { key ->
+        getInt(key, MuzeiBlurRenderer.DEFAULT_BLUR)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
+    val lockDimAmount = prefs.getFlowOf(Prefs.PREF_LOCK_DIM_AMOUNT) { key ->
+        getInt(key, MuzeiBlurRenderer.DEFAULT_MAX_DIM)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000L),
+        MuzeiBlurRenderer.DEFAULT_MAX_DIM
+    )
+    val lockGreyAmount = prefs.getFlowOf(Prefs.PREF_LOCK_GREY_AMOUNT) { key ->
+        getInt(key, MuzeiBlurRenderer.DEFAULT_GREY)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), MuzeiBlurRenderer.DEFAULT_GREY)
 }

@@ -18,37 +18,45 @@ package com.google.android.apps.muzei.render
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import androidx.core.graphics.get
 
-fun Bitmap?.darkness(): Float {
-    if (this == null || width == 0 || height == 0) {
+/**
+ * Computes the average relative luminance of this [Bitmap] in the range `0f` (black) to `1f` (white).
+ */
+fun Bitmap?.luminance(): Float {
+    if (this == null || isRecycled || width <= 0 || height <= 0) {
         return 0f
     }
 
-    var totalLum = 0
-    var n = 0
-    var x: Int
-    var y = 0
-    var color: Int
-    while (y < height) {
-        x = 0
-        while (x < width) {
-            ++n
-            color = this[x, y]
-            totalLum += (0.21f * Color.red(color)
-                    + 0.71f * Color.green(color)
-                    + 0.07f * Color.blue(color)).toInt()
-            x++
+    val row = IntArray(width)
+    var totalRed = 0L
+    var totalGreen = 0L
+    var totalBlue = 0L
+
+    for (y in 0 until height) {
+        getPixels(row, 0, width, 0, y, width, 1)
+        for (color in row) {
+            totalRed += Color.red(color)
+            totalGreen += Color.green(color)
+            totalBlue += Color.blue(color)
         }
-        y++
     }
 
-    return totalLum / n / 256f
+    val pixelCount = width.toLong() * height
+    val weightedSum = 0.2126 * totalRed + 0.7152 * totalGreen + 0.0722 * totalBlue
+    return (weightedSum / (pixelCount * 255.0)).toFloat()
 }
 
+/**
+ * Returns the largest power-of-two sample size for [android.graphics.BitmapFactory.Options.inSampleSize]
+ * that keeps the decoded dimension at least [targetSize].
+ */
 fun Int.sampleSize(targetSize: Int): Int {
+    if (targetSize <= 0 || this <= targetSize) {
+        return 1
+    }
     var sampleSize = 1
-    while (this / (sampleSize shl 1) > targetSize) {
+    val halfSize = this / 2
+    while ((halfSize / sampleSize) >= targetSize) {
         sampleSize = sampleSize shl 1
     }
     return sampleSize
