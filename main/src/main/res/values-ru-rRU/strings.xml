@@ -93,19 +93,6 @@
     <string name="gestures_tap_action_none">Ничего</string>
     <string name="actions_always_dark">Всегда Тёмная</string>
     <string name="about_title">О <xliff:g id="muzei_name">Muzei</xliff:g></string>
-    <string name="about_body"><![CDATA[        Разработано Roman Nurik и Ian Lake, при значительном вкладе
-        <a href="http://code.muzei.co">сообщества открытого программного обеспечения</a>.
-        <i>Muzei</i> является транслитерацией русского слова
-        <a href="http://translate.google.com/#en/ru/museum"><i>музей</i></a>.<br><br>
-
-        Copyright 2013&ndash;2018 Google Inc. Все права защищены.
-        <a href="http://m.google.com/utos">Условия предоставления услуг</a>,
-        <a href="http://www.google.com/policies/privacy/">Политика конфиденциальности</a>&nbsp;<br><br>
-
-        Большое спасибо этим проектам с открытым исходным кодом:<br>
-        &bull; <b><a href="http://square.github.io/okhttp/">OkHttp</a> и <a href="http://square.github.io/picasso/">Picasso</a></b> от Square<br>
-        &bull; <b><a href="https://github.com/GLWallpaperService/GLWallpaperService">GLWallpaperService</a></b> за авторством Robert Green, Mark F. Guerra, и других
-    ]]></string>
     <string name="about_version_template">v<xliff:g id="version_number" example="3.3.0 Beta">%1$s</xliff:g></string>
     <string name="app_author"><xliff:g id="roman_nurik">Roman Nurik</xliff:g> и <xliff:g id="ian_lake">Ian Lake</xliff:g></string>
     <string name="app_context_description">Живой музей для вашего домашнего экрана</string>
