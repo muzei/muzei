@@ -99,20 +99,6 @@
     <string name="gestures_tap_action_none">Aucun</string>
     <string name="actions_always_dark">Toujours sombre</string>
     <string name="about_title">À propos de <xliff:g id="muzei_name">Muzei</xliff:g></string>
-    <string name="about_body"><![CDATA[        Fait par Roman Nurik et Ian Lake, avec des contributions majeures de
-        la <a href="http://code.muzei.co">communauté open source</a>.
-        <i>Muzei</i> est une transcription du mot russe
-        <a href="https://translate.google.com/#fr/ru/musée"><i>музей</i></a> signifiant
-        &#8220;musée.&#8221;<br><br>
-
-        Copyright 2013&ndash;2018 Google Inc. Tous droits réservés.
-        <a href="http://m.google.com/utos">Conditions d’utilisation</a>,
-        <a href="http://www.google.com/policies/privacy/">Politique de confidentialité</a>&nbsp;<br><br>
-
-        Nous remercions infiniment ces projets open source :<br>
-        &bull; <b><a href="http://square.github.io/okhttp/">OkHttp</a> et <a href="http://square.github.io/picasso/">Picasso</a></b> par Square<br>
-        &bull; <b><a href="https://github.com/GLWallpaperService/GLWallpaperService">GLWallpaperService</a></b> par Robert Green, Mark F. Guerra, et d’autres
-    ]]></string>
     <string name="about_version_template">v<xliff:g id="version_number" example="3.3.0 Beta">%1$s</xliff:g></string>
     <string name="app_author"><xliff:g id="roman_nurik">Roman Nurik</xliff:g> et <xliff:g id="ian_lake">Ian Lake</xliff:g></string>
     <string name="app_context_description">Un musée vivant pour votre écran d\'accueil</string>

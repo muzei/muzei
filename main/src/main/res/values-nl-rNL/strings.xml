@@ -99,13 +99,6 @@
     <string name="gestures_tap_action_none">Geen</string>
     <string name="actions_always_dark">Altijd donker</string>
     <string name="about_title">Over <xliff:g id="muzei_name">Muzei</xliff:g></string>
-    <string name="about_body"><![CDATA[Gemaakt door Roman Nurik en Ian Lake, met grote bijdragen van de <a href="http://code.muzei.co">openbrongemeenschap</a>.<i>Muzei</i> is een transliteratie van het Russische woord <a href="http://translate.google.com/#en/ru/museum">музей</i></a>, dat &#8220;museum&#8221; betekent.<br><br>
-
-Copyright 2013&ndash;2018 Google Inc. Alle rechten voorbehouden. <a href="http://m.google.com/utos">Servicevoorwaarden</a>, <a href="http://www.google.com/policies/privacy/">Privacybeleid</a>&nbsp;<br><br>
-
-Veel dank aan deze openbronprojecten:<br>
-&bull;<b><a href="http://square.github.io/okhttp/">OkHttp</a> en <a href="http://square.github.io/picasso/">Picasso</a></b> door Square<br>
-&bull;<b><a href="https://github.com/GLWallpaperService/GLWallpaperService">GLWallpaperService</a></b> door Robert Green, Mark F. Guerrar, en anderen]]></string>
     <string name="about_version_template">v<xliff:g id="version_number" example="3.3.0 Beta">%1$s</xliff:g></string>
     <string name="app_author"><xliff:g id="roman_nurik">Roman Nurik</xliff:g> en <xliff:g id="ian_lake">Ian Lake</xliff:g></string>
     <string name="app_context_description">Een levend museum voor uw startscherm</string>

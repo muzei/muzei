@@ -99,14 +99,6 @@
     <string name="gestures_tap_action_none">無動作</string>
     <string name="actions_always_dark">深色主題</string>
     <string name="about_title">關於 <xliff:g id="muzei_name">Muzei</xliff:g></string>
-    <string name="about_body"><![CDATA[由 Roman Nurik 和 Ian Lake 以及來自<a href="http://code.muzei.co">開放原始碼社群</a>之重要貢獻製作。<i>Muzei</i> 為俄文字彙 <a href="http://translate.google.com/#en/ru/museum"><i>музей</i></a> 之轉寫，意為「博物館」。<br><br>
-
-        Copyright © 2013&ndash;2018 Google Inc. 版權所有<br><a href="http://m.google.com/utos">服務條款</a> - <a href="http://www.google.com/policies/privacy/">隱私權政策</a>&nbsp;<br><br>
-
-        非常感謝這些開放原始碼專案：<br>
-        &bull; <b><a href="http://square.github.io/okhttp/">OkHttp</a> and <a href="http://square.github.io/picasso/">Picasso</a></b> by Square<br>
-        &bull; <b><a href="https://github.com/GLWallpaperService/GLWallpaperService">GLWallpaperService</a></b> by Robert Green, Mark F. Guerra, and others
-    ]]></string>
     <string name="about_version_template">v<xliff:g id="version_number" example="3.3.0 Beta">%1$s</xliff:g></string>
     <string name="app_author"><xliff:g id="roman_nurik">Roman Nurik</xliff:g> 與 <xliff:g id="ian_lake">Ian Lake</xliff:g></string>
     <string name="app_context_description">今者 Muzei，主畫面之栩栩然博物館也</string>
